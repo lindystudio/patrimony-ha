@@ -316,8 +316,13 @@ class PatrimonyNotesView(HomeAssistantView):
 
         if _first_entry(self.hass) is None:
             return _not_configured()
+        from . import calendars as house_calendars
+
         doc = await _run(self.hass, house_notes.document, self.hass, _property_id(self.hass))
-        return web.json_response(doc, headers={"ETag": doc["etag"], "Cache-Control": "no-store"})
+        headers = {"ETag": doc["etag"], "Cache-Control": "no-store"}
+        if house_calendars._if_none_match(request, doc["etag"]):
+            return web.Response(status=304, headers=headers)
+        return web.json_response(doc, headers=headers)
 
     async def put(self, request):
         from aiohttp import web
@@ -743,11 +748,6 @@ class PatrimonyClientView(HomeAssistantView):
         row, err = house_clients.rename_client(
             self.hass, client_id, payload.get("displayName")
         )
-        if err == "not_found" or row is None:
-            return web.json_response(
-                {"error": {"code": "not_found", "message": "Client not found"}},
-                status=404,
-            )
         if err == "too_long":
             return web.json_response(
                 {"error": {"code": "too_long", "message": "displayName max 80"}},
@@ -757,6 +757,12 @@ class PatrimonyClientView(HomeAssistantView):
             return web.json_response(
                 {"error": {"code": "invalid", "message": "displayName rejected"}},
                 status=400,
+            )
+        # 404 only when the target client does not exist (checked after input validity).
+        if err == "not_found" or row is None:
+            return web.json_response(
+                {"error": {"code": "not_found", "message": "Client not found"}},
+                status=404,
             )
         doc = house_clients.panel_clients_document(self.hass)
         for item in doc.get("clients") or []:
@@ -1117,8 +1123,9 @@ class PatrimonyMembersView(HomeAssistantView):
         doc["timezone"] = house_clients.house_timezone_name(self.hass)
         for bucket in ("members", "pending", "inactive"):
             for item in doc[bucket]:
-                item["expiresAtDisplay"] = house_clients.format_in_house_tz(self.hass, item.get("expiresAt"))
-                item["lastUsedAtDisplay"] = house_clients.format_in_house_tz(self.hass, item.get("lastUsedAt"))
+                # Empty display strings read as null, like the other optional fields.
+                item["expiresAtDisplay"] = house_clients.format_in_house_tz(self.hass, item.get("expiresAt")) or None
+                item["lastUsedAtDisplay"] = house_clients.format_in_house_tz(self.hass, item.get("lastUsedAt")) or None
         return web.json_response(doc, headers={"Cache-Control": "no-store"})
 
 

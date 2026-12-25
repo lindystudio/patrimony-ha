@@ -114,8 +114,13 @@ def _calendar_states(hass) -> list:
     try:
         states = hass.states.async_all("calendar")
     except TypeError:
-        states = hass.states.async_all()
+        try:
+            states = hass.states.async_all()
+        except Exception:
+            return []
     except Exception:
+        return []
+    if not states:
         return []
     return [s for s in states if str(getattr(s, "entity_id", "")).startswith("calendar.")]
 
@@ -130,7 +135,8 @@ def visible_calendars(hass, *, member: bool) -> list[dict[str, Any]]:
         row = cfg.get(eid)
         if not row or not row["expose"]:
             continue
-        attrs = getattr(st, "attributes", None) or {}
+        raw_attrs = getattr(st, "attributes", None)
+        attrs = raw_attrs if isinstance(raw_attrs, dict) else {}
         name = str(attrs.get("friendly_name") or "").strip() or eid.split(".", 1)[1].replace("_", " ").title()
         cal = {"id": calendar_id(pid, eid), "_entity": eid, "name": name,
                "sharedWithMembers": True, "role": row["role"]}  # 0.4.102: Expose alone decides
@@ -167,14 +173,18 @@ def house_zone(hass) -> tuple[str, Any]:
         return "UTC", timezone.utc
 
 
-def _parse_bound(raw: str, zone) -> datetime:
+def _parse_bound(raw: Any, zone) -> datetime:
+    if not isinstance(raw, str):
+        raise WindowError("bad_range")
     raw = raw.strip()
+    if not raw:
+        raise WindowError("bad_range")
     try:
         if len(raw) == 10:
             return datetime.combine(date.fromisoformat(raw), dtime(0), zone)
         # An unencoded "+" offset arrives as a space in the query string.
         dt = datetime.fromisoformat(raw.replace(" ", "+").replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, TypeError, OverflowError):
         raise WindowError("bad_range") from None
     return dt.replace(tzinfo=zone) if dt.tzinfo is None else dt.astimezone(zone)
 
@@ -235,7 +245,7 @@ def _norm_point(raw: Any, zone) -> tuple[str, bool, datetime] | None:
         return d.isoformat(), True, datetime.combine(d, dtime(0), zone)
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, TypeError, OverflowError):
         return None
     dt = dt.replace(tzinfo=zone) if dt.tzinfo is None else dt.astimezone(zone)
     return dt.isoformat(), False, dt
@@ -272,6 +282,8 @@ def event_uid(key: bytes, cal_id: str, recurrence_id: str | None, start: str, ti
 
 
 def normalize_event(cal_id: str, ev: dict[str, Any], zone, uid_key: bytes | None = None) -> dict[str, Any] | None:
+    if not isinstance(ev, dict):
+        return None
     s = _norm_point(ev.get("start"), zone)
     e = _norm_point(ev.get("end"), zone)
     if s is None:
@@ -279,7 +291,10 @@ def normalize_event(cal_id: str, ev: dict[str, Any], zone, uid_key: bytes | None
     all_day = s[1]
     if e is None:
         if all_day:
-            d = date.fromisoformat(s[0]) + timedelta(days=1)
+            try:
+                d = date.fromisoformat(s[0]) + timedelta(days=1)
+            except (ValueError, OverflowError):
+                return None
             e = (d.isoformat(), True, datetime.combine(d, dtime(0), zone))
         else:
             e = s
@@ -321,9 +336,11 @@ async def _fetch_raw(hass, entity_id: str, start: datetime, end: datetime) -> li
         blocking=True,
         return_response=True,
     )
-    block = (resp or {}).get(entity_id) or {}
+    block = resp.get(entity_id) if isinstance(resp, dict) else None
     events = block.get("events") if isinstance(block, dict) else None
-    return [e for e in (events or []) if isinstance(e, dict)]
+    if not isinstance(events, list):
+        return []
+    return [e for e in events if isinstance(e, dict)]
 
 
 async def _fetch_cached(hass, entity_id, start, end):
@@ -384,7 +401,7 @@ def etag_for(body: dict[str, Any]) -> str:
 
 def _if_none_match(request, etag: str) -> bool:
     headers = getattr(request, "headers", None) or {}
-    raw = headers.get("If-None-Match") or ""
+    raw = headers.get("If-None-Match") or headers.get("if-none-match") or ""
     if not raw:
         return False
     tags = [t.strip() for t in raw.split(",")]
@@ -561,7 +578,8 @@ class PatrimonyEditorCalendarsView(HomeAssistantView):
     def _doc(self, cfg):
         rows = []
         for st in _calendar_states(self.hass):
-            attrs = getattr(st, "attributes", None) or {}
+            raw_attrs = getattr(st, "attributes", None)
+            attrs = raw_attrs if isinstance(raw_attrs, dict) else {}
             r = cfg.get(st.entity_id) or _norm_row({})
             rows.append({"entity_id": st.entity_id, "name": str(attrs.get("friendly_name") or st.entity_id),
                          **r})

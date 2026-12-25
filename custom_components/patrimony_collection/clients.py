@@ -615,17 +615,26 @@ def upsert_client(
 def rename_client(hass, client_id: str, display_name: Any) -> tuple[dict[str, Any] | None, str | None]:
     """Panel rename. Blank keeps the previous name. Max 80. Marks nameEdited."""
     ident = str(client_id or "").strip()
+    # Validate the input before the lookup, so invalid input is 400 even for an
+    # unknown client; 404 only when the input is valid and the client is missing.
+    if display_name is None:
+        text = ""
+    elif not isinstance(display_name, str):
+        return None, "invalid"
+    else:
+        text = display_name.strip()
+    safe = None
+    if text:
+        if len(text) > IOS_DEVICE_NAME_MAX:
+            return None, "too_long"
+        safe = _safe_display(text)
+        if safe is None:
+            return None, "invalid"
     row = get_client(hass, ident)
     if row is None or row["status"] != STATUS_ACTIVE:
         return None, "not_found"
-    text = "" if display_name is None else str(display_name).strip()
     if not text:
         return row, None
-    if len(text) > IOS_DEVICE_NAME_MAX:
-        return None, "too_long"
-    safe = _safe_display(text)
-    if safe is None:
-        return None, "invalid"
     store = _read_store(hass)
     clients = [_normalize_client(c) for c in _clients_list(store)]
     for c in clients:
@@ -653,6 +662,12 @@ def mark_unpaired(hass, client_id: str, *, now: datetime | None = None) -> dict[
     if found is None:
         return None
     _save_clients(hass, clients, store)
+    try:
+        # 0.4.124: forget the pair-issued marker now, not only when the phone later
+        # collects its unpaired answer, so no leftover id stays in pair_issued.json.
+        forget_pair_issued(hass, ident)
+    except Exception:
+        _LOGGER.warning("patrimony_pair_issued_forget_failed")
     return _normalize_client(found)
 
 

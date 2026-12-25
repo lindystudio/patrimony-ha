@@ -191,13 +191,13 @@ def test_addon_notes_have_items_includes_empty_listedited(tmp_path):
     assert doc["items"] == []
 
 
-def test_manifest_version_is_04123():
+def test_manifest_version_is_04125():
     man = json.loads(
         (ROOT / "custom_components" / "patrimony_collection" / "manifest.json").read_text()
     )
-    assert man["version"] == "0.4.123"
+    assert man["version"] == "0.4.125"
     cfg = (ROOT / "addons" / "patrimony_collection" / "config.yaml").read_text()
-    assert 'version: "0.4.123"' in cfg
+    assert 'version: "0.4.125"' in cfg
 
 
 def test_hidden_notes_actions_are_not_shown_by_flex():

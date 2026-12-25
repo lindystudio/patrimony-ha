@@ -53,7 +53,8 @@ def test_blank_and_whitespace_reset_match_get_members(tmp_path):
     for blank in ("Fixture Duo", "", "Fixture Duo", "   ", None):
         _patch(hass, "prn_a", blank)
         assert _clients(hass)[1][cid]["memberName"] == _members_name(hass, "prn_a")
-    assert _clients(hass)[1][cid]["memberName"] == ""
+    # an unnamed guest reads as null, never "".
+    assert _clients(hass)[1][cid]["memberName"] is None
 
 
 def test_no_member_row_keeps_stored_value(tmp_path):

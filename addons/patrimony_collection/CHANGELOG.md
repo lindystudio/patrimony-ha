@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.125
+- Members & clients: normalize empty or whitespace-only optional string fields (`memberName`, `expiresAtDisplay`, `lastUsedAtDisplay`, etc.) to `null` in `GET /members` and `GET /clients`.
+- Clients: validate `POST /clients/{id}` input before lookup (`400` on invalid/non-string `displayName`, `404` only when the client does not exist; blank `displayName` remains a no-op).
+- Notes: owner `GET /api/patrimony_collection/notes` now supports `If-None-Match` -> `304 Not Modified` parity with `/m/notes` (same `ETag`, `Cache-Control: no-store`, empty body).
+- Calendars: defensive guards for missing entities, non-dict attributes, and malformed date bounds (wire contract unchanged).
+- HA panel & Ingress notes: empty state includes the hint line "Add notes for this home, such as heating, parking or bin days." above "Notes added here are shared with everyone in this home."; panel delete confirm dialog uses the panel's dark surface; admin unpair removes the client's id from `pair_issued.json` immediately.
+
 ## 0.4.123
 - Notes: the HA panel Soon tab is now a notes list, matching the app. Add, open and edit a title and body, reorder, and remove with a confirm. Copy is the 1.2.5 set (empty state "No notes yet" / "Notes added here are shared with everyone in this home." / "Add Note"). Writes go through the owner list path with ifMatch; a conflict shows the latest document and never pairs a new etag with stale items. A house that has not used the list yet shows its single existing note as one item; the first save converts it through the list path. The panel never issues a legacy text PUT once the list is in use. Ingress still accepts a text save only while the list has not been written (including after every item is removed, listEdited stays set); once it has, Ingress shows a read-only list and will not overwrite the file. Owner list and text PUTs write one audit line (form, status, code, etag prefixes; never content).
 

@@ -412,6 +412,14 @@
       font-family: Fraunces, Georgia, serif; font-size: 20px; font-weight: 500;
       color: var(--cream); margin: 12px 0 6px;
     }
+    /* 0.4.124: the browser's default <dialog> is white, so the ghost Cancel (cream text)
+       was ~1.2:1. Give the confirm the panel's own dark surface: cream on #1c1916 is
+       14.6:1 (WCAG AA). Cancel keeps the panel's secondary (.ghost) style and wording. */
+    dialog.patrimony-confirm {
+      background: var(--panel);
+      color: var(--cream);
+    }
+    dialog.patrimony-confirm::backdrop { background: rgba(0, 0, 0, .6); }
     #notes_edit_body { min-height: 10em; resize: vertical; }
     #notes_edit_title:focus, #notes_edit_body:focus {
       outline: 1px solid var(--gold); border-color: var(--gold-deep);
@@ -541,6 +549,7 @@
           <div id="notes_list_view">
             <div id="notes_empty" hidden>
               <p id="notes_empty_title">No notes yet</p>
+              <p class="quiet" id="notes_empty_hint">Add notes for this home, such as heating, parking or bin days.</p>
               <p class="quiet">Notes added here are shared with everyone in this home.</p>
               <div class="actions">
                 <button class="primary" type="button" id="notes_add_empty" aria-label="Add Note">Add Note</button>
@@ -893,7 +902,7 @@
         row.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:12px";
         const cancel = document.createElement("button");
         cancel.type = "button";
-        cancel.className = "ghost";
+        cancel.className = "ghost confirm-cancel";
         cancel.textContent = "Cancel";
         const ok = document.createElement("button");
         ok.type = "button";

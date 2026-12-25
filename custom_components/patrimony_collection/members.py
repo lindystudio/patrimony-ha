@@ -513,14 +513,22 @@ def mint(hass, member_name: Any, invite_id: Any = None, ttl_days: Any = None,
     return public_row(row, now), token
 
 
+def _optional_str(value: Any) -> str | None:
+    """Optional string field: None, or empty/whitespace-only, reads as null."""
+    if value is None:
+        return None
+    text = str(value)
+    return text if text.strip() else None
+
+
 def public_row(row: dict[str, Any], now: float | None = None) -> dict[str, Any]:
     mid = str(row.get("memberId") or "")
     return {
         "memberId": mid,
         "clientId": client_id_for(mid),
-        "principalId": row.get("principalId"),
-        "memberName": row.get("memberName") or "",
-        "inviteId": row.get("inviteId"),
+        "principalId": _optional_str(row.get("principalId")),
+        "memberName": _optional_str(row.get("memberName")),
+        "inviteId": _optional_str(row.get("inviteId")),
         "role": ROLE_MEMBER,
         "status": row_status(row, now),
         "createdAt": _iso(row.get("createdAt")),
@@ -528,11 +536,11 @@ def public_row(row: dict[str, Any], now: float | None = None) -> dict[str, Any]:
         "lastUsedAt": _iso(row.get("lastUsedAt")),
         "lastUsedDay": row.get("lastUsedDay") if _parse_day(row.get("lastUsedDay")) else None,
         "revokedAt": _iso(row.get("revokedAt")),
-        "revokedBy": row.get("revokedBy"),
-        "revokeSource": row.get("revokeSource"),
-        "revokedVia": row.get("revokedVia"),
-        "credentialType": row.get("credentialType"),
-        "credentialIdPrefix": row.get("credentialIdPrefix"),
+        "revokedBy": _optional_str(row.get("revokedBy")),
+        "revokeSource": _optional_str(row.get("revokeSource")),
+        "revokedVia": _optional_str(row.get("revokedVia")),
+        "credentialType": _optional_str(row.get("credentialType")),
+        "credentialIdPrefix": _optional_str(row.get("credentialIdPrefix")),
         "cancelled": bool(row.get("cancelledAt")),
     }
 
